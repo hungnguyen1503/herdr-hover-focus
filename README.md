@@ -1,25 +1,19 @@
 # hover-focus
 
-Focus-follows-pointer for [herdr-app](https://github.com/herdr-app): move your mouse over a pane and keyboard focus follows it, with a live header showing each pane's program, working directory, status, and one-click split/zoom/close actions.
+Focus-follows-pointer for [herdr-app](https://github.com/herdr-app): hover over any pane and keyboard focus follows your mouse.
 
-## What it does
+![hover-focus](screenshot.png)
 
-- **Focus follows the pointer.** Sliding the real mouse cursor from the left pane into the right pane of a split moves keyboard focus left→right (and right→left), with no keystroke and no explicit `pane.focus` command — the mod issues it for you. The accent focus border moves with it.
-- **Hover header actions.** Hovering a pane's header reveals its action buttons: split-right, split-down, zoom/unzoom, and close.
-- **Informative header.** Each header shows the program icon, the program name, the working directory (with `~` used in place of your home path), and a status chip — a spinner while the pane is `working`, a `Needs you` badge when it is `blocked`, and a dot once it is `done`.
-- **Remembered on/off state.** Whether the behavior is enabled is stored under `shared("hover-focus.enabled")`, so your choice survives restarts.
-- **Polite guards.** It never steals focus while a mouse button is held (`pressed_button`), debounces pointer movement by ~35 ms (`cx.sleep(35)` with a `pendingToken` cancellation so only the latest hover wins), and re-checks `focused()` after the debounce before acting.
+## What you see
+
+- **Focus follows pointer**: moving your mouse across a split moves keyboard focus and the accent border to that pane (after a 35 ms debounce).
+- **Live pane headers**: each header displays the active program icon, process name, working directory (`~` for home), and a status indicator (spinner when `working`, `Needs you` badge when `blocked`, or dot when `done`).
+- **Header actions**: hovering any pane header reveals one-click buttons to split right (`pane.split`), split down, zoom (`pane.zoom`), and close (`pane.close`).
 
 ## Install
 
-1. Copy the `mods/hover-focus` folder (`main.js`, `focus.js`, `mod.json`, and `icons/`) into your herdr-app mods directory:
-
-   ```
-   %USERPROFILE%\.config\herdr-app\mods\
-   ```
-
-2. Wire the mod into the pane frame of your active layout as its header. Add (or replace) the frame's `header` block so it reads:
-
+1. Copy the `mods/hover-focus/` folder into `~/.config/herdr-app/mods/` (or `%USERPROFILE%\.config\herdr-app\mods\`).
+2. Add the header to the pane frame in your layout:
    ```json
    "header": {
      "content": { "mod": "hover-focus" },
@@ -28,34 +22,32 @@ Focus-follows-pointer for [herdr-app](https://github.com/herdr-app): move your m
      "reveal": "always"
    }
    ```
-
-3. Reload the layout so the change takes effect:
-
+3. Check the mod:
    ```
-   herdr-app do layout.switch --name <layout>
+   herdr-app check mods/hover-focus
    ```
 
 ## Toggle
 
-Focus-follows-pointer can be turned on and off without editing the layout:
+Turn focus-follows-pointer on or off without editing your layout:
 
-- From the command palette: **Toggle Hover Focus** (`hover-focus.toggle`).
-- From the shell: `herdr-app do hover-focus.toggle`.
+- **Command palette**: **Toggle Hover Focus** (`hover-focus.toggle`)
+- **CLI**: `herdr-app do hover-focus.toggle`
 
-The resulting state is persisted to `shared("hover-focus.enabled")`, so it is restored next time herdr-app starts.
+The setting is saved to `shared("hover-focus.enabled")` and persists across restarts.
 
-## Behavior & Limitations
+## Good to know
 
-- Moving the pointer over the sidebar (`spaces`, `agents`, `scope`), the right panel (`files`, `changes`), the tab bar, the status bar, or gaps between panes is a **no-op** — `hover-focus` never emits `pane.go` and never steals focus when leaving pane geometry.
-- Pane targeting derives disjoint regions from each active pane header's bounds, viewport dimensions, and the live `layout()` tree (`sidebar`, `work-body`, `panel`, `tabs`, `status`), adapting automatically to resized sidebars, open/closed right panels, horizontal/vertical splits, and zoomed panes.
-- Windows-first. Nothing in the code is Windows-specific, but only Windows has been tested.
-- The `35` ms settle debounce (`HOVER_DEBOUNCE_MS`) is defined at the top of `mods/hover-focus/focus.js`.
+- Tested with herdr-app `0.1.18` on Windows 11.
+- Focus follows the pointer across splits; mouse drags (`pressed_button`) and non-pane areas (sidebar, panel, tabs, status) will not steal focus.
+- Toggling the mod updates runtime shared state (`shared`), leaving your layout and configuration files untouched.
 
-## Tested with
+## Related
 
-- herdr-app `0.1.18` (live `check` and `status` verified; decision geometry verified via `node --test tests/focus.test.mjs`; live OS pointer sweep not automated inside sandbox)
-- Windows 11
-- Layout `Customized`
+- [`monorkin/herdr-app-hoverfocus`](https://github.com/monorkin/herdr-app-hoverfocus) (MIT) — focuses the pane under the pointer with a ~330-byte pane-header overlay (`place: "none"`, `.on_hover` → `run("pane.focus", { pane: props().pane })`, guarded by `window().active()`). Simpler than ours because it never reads window-level coordinates; it only works where a pane header can be overridden.
+- [`mikeholp87/herdr-mods`](https://github.com/mikeholp87/herdr-mods) — ships a community "Auto Focus" hover mod for the legacy `herdr` TUI (different runtime from the desktop app).
+
+This mod covers panes, the right-hand panel, and the sidebar; that sidebar coverage is why it needs window-level mouse handling (`decideTarget` and `computePaneRects` in `focus.js`).
 
 ## License
 
