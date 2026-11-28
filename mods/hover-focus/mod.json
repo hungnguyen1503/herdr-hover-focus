@@ -1,7 +1,6 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "place": "none",
-  "focusable": true,
   "title": "Hover Focus",
   "palette": [
     {

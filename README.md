@@ -12,7 +12,7 @@ Focus-follows-pointer for [herdr-app](https://github.com/herdr-app): move your m
 
 ## Install
 
-1. Copy the `mods/hover-focus` folder into your herdr-app mods directory:
+1. Copy the `mods/hover-focus` folder (`main.js`, `focus.js`, `mod.json`, and `icons/`) into your herdr-app mods directory:
 
    ```
    %USERPROFILE%\.config\herdr-app\mods\
@@ -44,16 +44,16 @@ Focus-follows-pointer can be turned on and off without editing the layout:
 
 The resulting state is persisted to `shared("hover-focus.enabled")`, so it is restored next time herdr-app starts.
 
-## Limitations
+## Behavior & Limitations
 
-- The sidebar and the right panel cannot take keyboard focus the way a pane can. Hovering them routes through `run("pane.go", {direction:"left"|"right"})`, so reaching them is *directional* movement, not a true element focus.
-- Sidebar detection keys off the layout node id `sidebar` with a default width of `268` px; panel detection keys off the `panel` node with a default of `368` px. A heavily customised layout can widen either region, in which case the pointer may need to be inside the actual region for the hop to fire.
+- Moving the pointer over the sidebar (`spaces`, `agents`, `scope`), the right panel (`files`, `changes`), the tab bar, the status bar, or gaps between panes is a **no-op** — `hover-focus` never emits `pane.go` and never steals focus when leaving pane geometry.
+- Pane targeting derives disjoint regions from each active pane header's bounds, viewport dimensions, and the live `layout()` tree (`sidebar`, `work-body`, `panel`, `tabs`, `status`), adapting automatically to resized sidebars, open/closed right panels, horizontal/vertical splits, and zoomed panes.
 - Windows-first. Nothing in the code is Windows-specific, but only Windows has been tested.
-- The numeric thresholds — the `35` ms debounce and the `268`/`368` default widths — are tunable constants near the top of `main.js`; adjust them to match your layout.
+- The `35` ms settle debounce (`HOVER_DEBOUNCE_MS`) is defined at the top of `mods/hover-focus/focus.js`.
 
 ## Tested with
 
-- herdr-app `0.1.18`
+- herdr-app `0.1.18` (live `check` and `status` verified; decision geometry verified via `node --test tests/focus.test.mjs`; live OS pointer sweep not automated inside sandbox)
 - Windows 11
 - Layout `Customized`
 

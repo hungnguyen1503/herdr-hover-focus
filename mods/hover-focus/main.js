@@ -14,10 +14,14 @@ import {
   checking,
   notify,
 } from "herdr";
+import { HOVER_DEBOUNCE_MS, decideTarget } from "./focus.js";
 
 const instances = new Map();
 let pendingToken = 0;
-let activeHoverPane = null;
+let pendingTargetKey = null;
+let lastPointerKey = null;
+let lastPointerEvent = null;
+let lastViewport = null;
 
 function trimTrailingSlash(path) {
   return String(path ?? "").replace(/[\\/]+$/, "");
@@ -42,6 +46,22 @@ function renderProgramIcon(program, size, color) {
   return program.tint
     ? svg(program.icon).size(size).flex_none().text_color(color)
     : image(program.icon).w(size).h(size).flex_none();
+}
+
+function currentViewport() {
+  try {
+    if (typeof window !== "undefined" && typeof window.viewport_size === "function") {
+      lastViewport = window.viewport_size();
+    }
+  } catch {
+    // window.viewport_size() is only valid inside active render/event host calls.
+  }
+  return lastViewport;
+}
+
+function targetKey(decision) {
+  if (!decision) return null;
+  return decision.args.pane ? `pane:${decision.args.pane}` : `terminal:${decision.args.terminal}`;
 }
 
 export default class HoverFocusView extends View {
@@ -86,94 +106,51 @@ export default class HoverFocusView extends View {
       this.bounds = e.bounds;
     }
 
-    if (shared("hover-focus.enabled") === false) return;
-    if (e.pressed_button) return;
+    const viewport = currentViewport();
+    const pointerSnapshot = {
+      position: e.position ? { x: e.position.x, y: e.position.y } : null,
+      pressed_button: e.pressed_button ?? null,
+      bounds: e.bounds ?? null,
+    };
+    lastPointerEvent = pointerSnapshot;
 
-    const cur = focused();
-    if (!cur || (!cur.pane && !cur.terminal)) return;
+    const decision = decideTarget(pointerSnapshot, instances, layout(), focused(), {
+      enabled: shared("hover-focus.enabled") !== false,
+      viewport,
+      panes: panes(),
+    });
 
-    const posX = e.position.x;
-    const posY = e.position.y;
-
-    const layoutObj = layout();
-    const sidebarNode = layoutObj?.children?.find((c) => c.id === "sidebar");
-    const sidebarWidth = typeof sidebarNode?.size?.px === "number" ? sidebarNode.size.px : 268;
-
-    if (posX >= 0 && posX < sidebarWidth) {
-      if (activeHoverPane !== "sidebar") {
-        activeHoverPane = "sidebar";
-        run("pane.go", { direction: "left" });
-        cx.notify();
-      }
+    if (!decision) {
+      pendingTargetKey = null;
+      lastPointerKey = null;
+      pendingToken++;
       return;
     }
 
-    const panelNode = layoutObj?.children?.[1]?.children?.find((c) => c.id === "panel");
-    const isPanelVisible = panelNode && !panelNode.hidden;
-    const panelWidth = typeof panelNode?.size?.px === "number" ? panelNode.size.px : 368;
-
-    if (isPanelVisible) {
-      let maxHeaderRight = 0;
-      for (const inst of instances.values()) {
-        if (inst.bounds) {
-          maxHeaderRight = Math.max(maxHeaderRight, inst.bounds.x + inst.bounds.width);
-        }
-      }
-      if (maxHeaderRight > 0 && posX >= maxHeaderRight) {
-        if (activeHoverPane !== "panel") {
-          activeHoverPane = "panel";
-          run("pane.go", { direction: "right" });
-          cx.notify();
-        }
-        return;
-      }
-    }
-
-    let candidate = null;
-    for (const inst of instances.values()) {
-      const b = inst.bounds;
-      if (!b) continue;
-      if (posX >= b.x && posX <= b.x + b.width) {
-        if (!candidate || b.y <= posY && b.y > candidate.bounds.y) {
-          candidate = inst;
-        } else if (!candidate && b.y <= posY) {
-          candidate = inst;
-        }
-      }
-    }
-
-    if (!candidate) {
-      candidate = this;
-    }
-
-    const targetPane = candidate.paneId;
-    const targetTerminal = candidate.terminalId;
-
-    if (activeHoverPane !== targetPane) {
-      activeHoverPane = targetPane;
-      cx.notify();
-    }
-
-    if (cur.pane === targetPane || (targetTerminal && cur.terminal === targetTerminal)) {
+    const key = targetKey(decision);
+    const pointerKey = `${pointerSnapshot.position.x},${pointerSnapshot.position.y}`;
+    if (pointerKey === lastPointerKey && key === pendingTargetKey) {
       return;
     }
 
+    lastPointerKey = pointerKey;
+    pendingTargetKey = key;
     const token = ++pendingToken;
+
     cx.spawn(async (cx) => {
-      await cx.sleep(35);
+      await cx.sleep(HOVER_DEBOUNCE_MS);
       if (token !== pendingToken) return;
 
-      const activeNow = focused();
-      if (!activeNow || (!activeNow.pane && !activeNow.terminal)) return;
-      if (activeNow.pane === targetPane || (targetTerminal && activeNow.terminal === targetTerminal)) {
-        return;
-      }
+      const settled = decideTarget(lastPointerEvent, instances, layout(), focused(), {
+        enabled: shared("hover-focus.enabled") !== false,
+        viewport: lastViewport,
+        panes: panes(),
+      });
 
-      if (targetTerminal) {
-        run("pane.focus", { terminal: targetTerminal });
-      } else if (targetPane) {
-        run("pane.focus", { pane: targetPane });
-      }
+      pendingTargetKey = null;
+      if (!settled || targetKey(settled) !== key) return;
+
+      run(settled.command, settled.args);
     });
   }
 
@@ -199,13 +176,17 @@ export default class HoverFocusView extends View {
       instances.set(this.paneId, this);
     }
 
+    if (!checking()) {
+      currentViewport();
+    }
+
     const t = theme();
     const p = this.me();
     if (!p) return div();
 
     const pane = p.pane ?? this.paneId;
     const isFocused = Boolean(p.focused);
-    const isHovered = Boolean(this.hovered || activeHoverPane === pane);
+    const isHovered = Boolean(this.hovered);
 
     const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
     const iconSize = 14;
@@ -224,11 +205,6 @@ export default class HoverFocusView extends View {
       .text_size(13)
       .on_hover((hovered, cx) => {
         this.hovered = hovered;
-        if (hovered) {
-          activeHoverPane = pane;
-        } else if (activeHoverPane === pane) {
-          activeHoverPane = null;
-        }
         cx.notify();
       })
       .on_window_mouse_move((e, cx) => this.handleWindowMouseMove(e, cx))
