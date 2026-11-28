@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Allow hover targeting to restore pane focus when `focused()` lacks `pane`/`terminal` (for example after clicking `spaces`/`agents`/`scope` in the sidebar, `{ view: "sidebar-lists" }`), reading `focused()` only to avoid redundant `pane.focus` on the already-focused pane.
+- Guard `computePaneRects` and `decideTarget` against window-wide `e.bounds` on `on_window_mouse_move` by capturing per-header bounds via `on_mouse_move` and falling back safely to hovered headers or single-pane work bounds.
+
 ## 1.0.1
 
 - Fix erratic pane focus snapping and header hover toggling after entering the sidebar (`spaces`/`agents`/`scope`) or opening the right panel (`files`/`changes`).

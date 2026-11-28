@@ -14,7 +14,7 @@ import {
   checking,
   notify,
 } from "herdr";
-import { HOVER_DEBOUNCE_MS, decideTarget } from "./focus.js";
+import { HOVER_DEBOUNCE_MS, decideTarget, isWindowWideBounds } from "./focus.js";
 
 const instances = new Map();
 let pendingToken = 0;
@@ -102,11 +102,11 @@ export default class HoverFocusView extends View {
   }
 
   handleWindowMouseMove(e, cx) {
-    if (e.bounds) {
+    const viewport = currentViewport();
+    if (e.bounds && !isWindowWideBounds(e.bounds, viewport)) {
       this.bounds = e.bounds;
     }
 
-    const viewport = currentViewport();
     const pointerSnapshot = {
       position: e.position ? { x: e.position.x, y: e.position.y } : null,
       pressed_button: e.pressed_button ?? null,
@@ -206,6 +206,11 @@ export default class HoverFocusView extends View {
       .on_hover((hovered, cx) => {
         this.hovered = hovered;
         cx.notify();
+      })
+      .on_mouse_move((e, _cx) => {
+        if (e.bounds) {
+          this.bounds = e.bounds;
+        }
       })
       .on_window_mouse_move((e, cx) => this.handleWindowMouseMove(e, cx))
       .on_click(() => run("pane.focus", { pane }))

@@ -276,8 +276,34 @@ test("guards: disabled, pressed_button drag, overlay/null focused, hidden sideba
     decideTarget({ position: { x: 950, y: 200 }, pressed_button: "left" }, instances, layoutObj, makeFocused("pane-left"), { viewport: VIEWPORT }),
     null
   );
-  assert.equal(
+  // A pane-less focused() (sidebar/panel holds the keyboard) must NOT suppress hover: that is the
+  // reported "after I click Spaces/Agents/Scope, hover stops working" case.
+  assert.deepEqual(
     decideTarget({ position: { x: 950, y: 200 } }, instances, layoutObj, { space: "sp1", tab: "tab1", pane: null, terminal: null }, { viewport: VIEWPORT }),
+    { branch: "pane", command: "pane.focus", args: { pane: "pane-right" } }
+  );
+  // …and { view: "sidebar-lists" } at x=300, y=400 (with panel open) or null focused() likewise
+  assert.deepEqual(
+    decideTarget(
+      { position: { x: 300, y: 400 } },
+      makeSplitInstances({ panelOpen: true }),
+      makeLayout({ panelHidden: false }),
+      { view: "sidebar-lists" },
+      { viewport: { width: 1295, height: 735 } }
+    ),
+    { branch: "pane", command: "pane.focus", args: { pane: "pane-left" } }
+  );
+  assert.deepEqual(
+    decideTarget({ position: { x: 400, y: 300 } }, instances, layoutObj, null, { viewport: VIEWPORT }),
+    { branch: "pane", command: "pane.focus", args: { pane: "pane-left" } }
+  );
+  // Positions outside every pane column still stay null even with no pane focused
+  assert.equal(
+    decideTarget({ position: { x: 120, y: 300 } }, instances, layoutObj, null, { viewport: VIEWPORT }),
+    null
+  );
+  assert.equal(
+    decideTarget({ position: { x: 400, y: 20 } }, instances, layoutObj, null, { viewport: VIEWPORT }),
     null
   );
 
@@ -345,6 +371,43 @@ test("4-arg signature without viewport and bottom header position", () => {
   );
   assert.equal(
     decideTarget({ position: { x: 500, y: 365 } }, bottomInstances, bottomLayout, makeFocused("pane-top"), { viewport: VIEWPORT }),
+    null
+  );
+});
+
+test("window-wide bounds fallback: single pane, hovered header, and ambiguous split", () => {
+  const layoutObj = makeLayout({ panelHidden: false });
+  const winBounds = { x: 0, y: 0, width: VIEWPORT.width, height: VIEWPORT.height };
+
+  // Single pane with window-wide bounds still focuses within work-body, not sidebar/panel/tabs
+  const single = new Map([
+    ["pane-only", { paneId: "pane-only", terminalId: "t1", bounds: winBounds }],
+  ]);
+  assert.deepEqual(
+    decideTarget({ position: { x: 400, y: 300 } }, single, layoutObj, { view: "sidebar-lists" }, { viewport: VIEWPORT }),
+    { branch: "pane", command: "pane.focus", args: { pane: "pane-only" } }
+  );
+  assert.equal(
+    decideTarget({ position: { x: 1000, y: 300 } }, single, layoutObj, { view: "sidebar-lists" }, { viewport: VIEWPORT }),
+    null
+  );
+
+  // Split panes with window-wide bounds use hovered header when present, else strict no-op (never insertion order)
+  const splitWide = new Map([
+    ["pane-left", { paneId: "pane-left", terminalId: "t1", bounds: winBounds, hovered: false }],
+    ["pane-right", { paneId: "pane-right", terminalId: "t2", bounds: winBounds, hovered: true }],
+  ]);
+  assert.deepEqual(
+    decideTarget({ position: { x: 750, y: 55 } }, splitWide, layoutObj, makeFocused("pane-left"), { viewport: VIEWPORT }),
+    { branch: "pane", command: "pane.focus", args: { pane: "pane-right" } }
+  );
+
+  const splitUnhovered = new Map([
+    ["pane-left", { paneId: "pane-left", terminalId: "t1", bounds: winBounds, hovered: false }],
+    ["pane-right", { paneId: "pane-right", terminalId: "t2", bounds: winBounds, hovered: false }],
+  ]);
+  assert.equal(
+    decideTarget({ position: { x: 750, y: 300 } }, splitUnhovered, layoutObj, makeFocused("pane-left"), { viewport: VIEWPORT }),
     null
   );
 });

@@ -41,6 +41,18 @@ export function findPaneFrame(node) {
   return null;
 }
 
+/**
+ * Returns true when bounds span the entire viewport rather than a single header element.
+ * @param {any} bounds
+ * @param {any} viewport
+ * @returns {boolean}
+ */
+export function isWindowWideBounds(bounds, viewport) {
+  if (!bounds || typeof bounds.width !== "number" || typeof bounds.height !== "number") return false;
+  if (!viewport || typeof viewport.width !== "number" || typeof viewport.height !== "number") return false;
+  return bounds.x <= 0 && bounds.y <= 0 && bounds.width >= viewport.width && bounds.height >= viewport.height;
+}
+
 function layoutMetrics(layoutObj, viewport) {
   const sidebarNode = findNode(layoutObj, "sidebar");
   const workBodyNode = findNode(layoutObj, "work-body");
@@ -86,6 +98,18 @@ function layoutMetrics(layoutObj, viewport) {
   const paneGap = typeof paneFrameCfg?.gap === "number" ? paneFrameCfg.gap : 8;
   const headerAtBottom = paneFrameCfg?.header?.position === "bottom";
 
+  const sidebarReserve = sidebarVisible ? sidebarWidth + rootDivider : 0;
+  const workLeft =
+    (sidebarOnRight ? 0 : sidebarReserve) +
+    workBodyPadding +
+    (panelVisible && panelOnLeft ? panelWidth + workBodyGap : 0);
+  const workRight =
+    viewport && typeof viewport.width === "number" && viewport.width > 0
+      ? (sidebarOnRight ? viewport.width - sidebarReserve : viewport.width) -
+        workBodyPadding -
+        (panelVisible && !panelOnLeft ? panelWidth + workBodyGap : 0)
+      : Infinity;
+
   return {
     sidebarVisible,
     sidebarOnRight,
@@ -96,6 +120,8 @@ function layoutMetrics(layoutObj, viewport) {
     panelWidth,
     workBodyPadding,
     workBodyGap,
+    workLeft,
+    workRight,
     minWorkY,
     maxWorkY,
     paneGap,
@@ -144,33 +170,55 @@ export function computePaneRects(instances, layoutObj, curFocused, options = {})
       ? instances
       : Array.from(instances ?? []);
 
-  let activeEntries = rawList.filter(
+  let tabEntries = rawList.filter((inst) => inst && (inst.paneId || inst.terminalId));
+
+  const activeTab =
+    curFocused?.tab ??
+    (Array.isArray(options.panes) ? options.panes.find((p) => p.focused)?.tab : null) ??
+    null;
+
+  if (Array.isArray(options.panes) && options.panes.length > 0 && activeTab) {
+    const tabPanes = options.panes.filter((p) => p.tab === activeTab);
+    if (tabPanes.length > 0) {
+      const zoomed = tabPanes.find((p) => p.zoomed);
+      if (zoomed) {
+        tabEntries = tabEntries.filter((inst) => inst.paneId === zoomed.pane);
+      } else {
+        const tabPaneIds = new Set(tabPanes.map((p) => p.pane));
+        tabEntries = tabEntries.filter((inst) => !inst.paneId || tabPaneIds.has(inst.paneId));
+      }
+    }
+  }
+
+  const m = layoutMetrics(layoutObj, options.viewport);
+
+  const activeEntries = tabEntries.filter(
     (inst) =>
-      inst &&
-      (inst.paneId || inst.terminalId) &&
       inst.bounds &&
       typeof inst.bounds.x === "number" &&
       typeof inst.bounds.y === "number" &&
       typeof inst.bounds.width === "number" &&
       typeof inst.bounds.height === "number" &&
       inst.bounds.width > 0 &&
-      inst.bounds.height > 0
+      inst.bounds.height > 0 &&
+      !isWindowWideBounds(inst.bounds, options.viewport)
   );
 
-  if (Array.isArray(options.panes) && options.panes.length > 0 && curFocused?.tab) {
-    const tabPanes = options.panes.filter((p) => p.tab === curFocused.tab);
-    if (tabPanes.length > 0) {
-      const zoomed = tabPanes.find((p) => p.zoomed);
-      if (zoomed) {
-        activeEntries = activeEntries.filter((inst) => inst.paneId === zoomed.pane);
-      } else {
-        const tabPaneIds = new Set(tabPanes.map((p) => p.pane));
-        activeEntries = activeEntries.filter((inst) => !inst.paneId || tabPaneIds.has(inst.paneId));
-      }
-    }
+  // Fallback when per-header bounds are absent or window-wide: single-pane or hovered-header target.
+  if (activeEntries.length === 0) {
+    const fallback = tabEntries.length === 1 ? tabEntries[0] : tabEntries.find((inst) => inst.hovered === true);
+    if (!fallback) return [];
+    return [
+      {
+        paneId: fallback.paneId ?? null,
+        terminalId: fallback.terminalId ?? null,
+        x1: m.workLeft,
+        x2: m.workRight,
+        y1: m.minWorkY,
+        y2: m.maxWorkY,
+      },
+    ];
   }
-
-  const m = layoutMetrics(layoutObj, options.viewport);
 
   return activeEntries.map((inst) => {
     const b = inst.bounds;
@@ -235,7 +283,9 @@ export function decideTarget(event, instances, layoutObj, curFocused, options = 
   if (options.enabled === false) return null;
   if (!event || !event.position) return null;
   if (event.pressed_button) return null;
-  if (!curFocused || (!curFocused.pane && !curFocused.terminal)) return null;
+  // No suppression on a pane-less focused() here: after a click in Spaces/Agents/Scope (or any panel)
+  // the app reports pane:null, terminal:null, and hover must still work — that is exactly when the
+  // pointer is asking for a terminal. Overlay safety comes from requiring a positive pane-column hit below.
 
   const posX = event.position.x;
   const posY = event.position.y;
@@ -249,18 +299,30 @@ export function decideTarget(event, instances, layoutObj, curFocused, options = 
   if (isExcludedByLayout(posX, posY, m, viewport)) return null;
 
   const rects = computePaneRects(instances, layoutObj, curFocused, options);
-  let match = null;
-  for (const rect of rects) {
-    if (posX >= rect.x1 && posX < rect.x2 && posY >= rect.y1 && posY < rect.y2) {
-      match = rect;
-      break;
+  const matches = rects.filter(
+    (rect) => posX >= rect.x1 && posX < rect.x2 && posY >= rect.y1 && posY < rect.y2
+  );
+  if (matches.length === 0) return null;
+
+  let match = matches[0];
+  if (matches.length > 1) {
+    let bestArea = Infinity;
+    let tied = false;
+    for (const rect of matches) {
+      const area = (rect.x2 - rect.x1) * (rect.y2 - rect.y1);
+      if (area < bestArea) {
+        bestArea = area;
+        match = rect;
+        tied = false;
+      } else if (area === bestArea) {
+        tied = true;
+      }
     }
+    if (tied) return null;
   }
 
-  if (!match) return null;
-
-  if (match.paneId && curFocused.pane === match.paneId) return null;
-  if (!match.paneId && match.terminalId && curFocused.terminal === match.terminalId) return null;
+  if (match.paneId && curFocused?.pane === match.paneId) return null;
+  if (!match.paneId && match.terminalId && curFocused?.terminal === match.terminalId) return null;
 
   const args = match.paneId ? { pane: match.paneId } : { terminal: match.terminalId };
   return { branch: "pane", command: "pane.focus", args };
