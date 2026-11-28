@@ -1,6 +1,6 @@
 # hover-focus
 
-Focus-follows-pointer for [herdr-app](https://github.com/herdr-app): hover over any pane and keyboard focus follows your mouse.
+Focus-follows-pointer for [herdr-app](https://github.com/herdrdev/herdr-app): hover over any pane and keyboard focus follows your mouse.
 
 ![hover-focus](screenshot.png)
 
