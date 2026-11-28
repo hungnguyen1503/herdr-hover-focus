@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "place": "none",
+  "focusable": true,
+  "title": "Hover Focus",
+  "palette": [
+    {
+      "title": "Toggle Hover Focus",
+      "command": "hover-focus.toggle",
+      "about": "Toggle focus-follows-pointer behavior"
+    }
+  ]
+}
