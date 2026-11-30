@@ -4,4 +4,3 @@ jsconfig.json
 # Capture dumps from live verification runs; README assets are committed explicitly.
 /frames/
 /*.png
-!/screenshot.png

@@ -23,8 +23,6 @@ Focus-follows-pointer for [herdr-app](https://github.com/herdrdev/herdr-app): a 
 
 ![hover-focus: the pointer crosses a split and the keyboard focus border follows](docs/demo/hover-focus.gif)
 
-<p align="center"><img alt="hover-focus moving keyboard focus and the accent border to the pane under the cursor" src="screenshot.png"></p>
-
 - **Focus follows pointer**: moving the mouse across a split moves keyboard focus and the accent border to that pane after a 35 ms debounce; mouse drags (`pressed_button`) and non-pane areas (sidebar, panel, tabs, status) never steal focus.
 - **Live pane headers**: each header displays the active program icon, process name, working directory (`~` for home) and a status indicator — spinner when `working`, `Needs you` badge when `blocked`, or dot when `done`.
 - **Header actions**: hovering any pane header reveals one-click buttons to split right (`pane.split`), split down, zoom (`pane.zoom`) and close (`pane.close`).
