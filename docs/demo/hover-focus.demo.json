@@ -1,0 +1,58 @@
+{
+  "title": "hover-focus",
+  "cols": 74,
+  "rows": 12,
+  "fontPx": 15,
+  "stepMs": 150,
+  "scenes": [
+    {
+      "lines": [
+        "  +---------------------+  +---------------------+",
+        "  | editor              |  | shell               |",
+        "  |  ~/src/demo         |  |  ~/src/demo         |",
+        "  |  idle               |  |  idle               |",
+        "  +---------------------+  +---------------------+",
+        "",
+        "# pointer parked over the left pane; it holds focus"
+      ],
+      "hold": 12
+    },
+    {
+      "lines": [
+        "  +---------------------+  +---------------------+",
+        "  | editor              |  | shell               |",
+        "  |  ~/src/demo         |  |  ~/src/demo         |",
+        "  |  idle               |  |  idle               |",
+        "  +---------------------+  +---------------------+",
+        "",
+        "# pointer moves right, across the split"
+      ],
+      "hold": 10,
+      "cursor": { "line": 3, "col": 40 }
+    },
+    {
+      "lines": [
+        "  +---------------------+  +=====================+",
+        "  | editor              |  # shell               #",
+        "  |  ~/src/demo         |  #  ~/src/demo         #",
+        "  |  idle               |  #  idle               #",
+        "  +---------------------+  +=====================+",
+        "",
+        "# focus and the accent border follow the pointer"
+      ],
+      "hold": 14
+    },
+    {
+      "lines": [
+        "  +---------------------+  +=====================+",
+        "  | editor              |  # shell   [/] [^] [x] #",
+        "  |  ~/src/demo         |  #  ~/src/demo         #",
+        "  |  idle               |  #  idle               #",
+        "  +---------------------+  +=====================+",
+        "",
+        "# header actions appear on the pane under the pointer"
+      ],
+      "hold": 16
+    }
+  ]
+}

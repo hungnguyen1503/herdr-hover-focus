@@ -1,6 +1,7 @@
 # Hover Focus
 
 <p align="center">
+  <a href="https://github.com/hungnguyen1503/herdr-hover-focus/actions/workflows/ci.yml"><img alt="tests" src="https://github.com/hungnguyen1503/herdr-hover-focus/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Node 22" src="https://img.shields.io/badge/Node-22-3C873A?logo=node.js&logoColor=white">
   <img alt="Herdr 0.1.18+" src="https://img.shields.io/badge/Herdr-0.1.18%2B-89b4fa">
   <a href="LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
@@ -19,6 +20,8 @@
 Focus-follows-pointer for [herdr-app](https://github.com/herdrdev/herdr-app): a pane header that moves keyboard focus and the accent border to whichever pane your mouse is over, after a 35 ms debounce. Each header shows the active program icon, process name, working directory and a live status indicator, and reveals one-click split, zoom and close buttons on hover. It only reads the pointer to pick which pane holds keyboard focus — it never types into a pane, clicks, launches an agent, or edits your layout or config files.
 
 ## Features
+
+![hover-focus: the pointer crosses a split and the keyboard focus border follows](docs/demo/hover-focus.gif)
 
 <p align="center"><img alt="hover-focus moving keyboard focus and the accent border to the pane under the cursor" src="screenshot.png"></p>
 
